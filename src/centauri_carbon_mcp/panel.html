@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Centauri Carbon</title>
+<style>
+/* Colours follow the host (Claude) when it provides them. Yellow means light, orange heat, red stop: nothing else is coloured. */
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, light-dark(#ffffff, #1b1b1a));
+  --well: var(--color-background-secondary, light-dark(#f2f2f0, #282827));
+  --ink: var(--color-text-primary, light-dark(#191918, #f3f3f0));
+  --soft: var(--color-text-secondary, light-dark(#5f5f5a, #b1b1aa));
+  --line: var(--color-border-primary, light-dark(#d9d9d4, #41413e));
+  --light: #ffd23f;
+  --heat: light-dark(#b84300, #ff9152);
+  --stop: light-dark(#b3201f, #ff8078);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font-sans, -apple-system, system-ui, sans-serif) }
+main { max-width: 1100px; margin: auto; padding: 12px max(12px, env(safe-area-inset-right)) 14px max(12px, env(safe-area-inset-left)); display: grid; gap: 14px }
+@media (min-width: 620px) { main { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 18px } }
+section { display: grid; gap: 12px }
+
+button, input, select { font: inherit; color: inherit }
+button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; white-space: nowrap }
+button:hover:not(:disabled) { background: var(--well) }
+button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.main { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.main:hover:not(:disabled) { background: var(--soft) }
+.danger { color: var(--stop); border-color: currentColor }
+.danger.armed { background: var(--stop); color: var(--bg); border-color: var(--stop) }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.row > button { flex: 1 }
+
+/* Camera */
+.camera { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #101010; color: #fff }
+.camera img { width: 100%; height: 100%; object-fit: cover; display: block }
+.camera p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 60px 24px; text-align: center; color: #cfcfca }
+.camera .top { position: absolute; inset: 10px 10px auto; display: flex; gap: 8px; align-items: start }
+.chip { background: #000a; border-radius: 8px; padding: 0 12px; line-height: 40px; font-weight: 600; margin-right: auto }
+.camera button { background: #000a; color: #fff; border-color: transparent }
+.camera button:hover:not(:disabled) { background: #000d }
+.camera :focus-visible { outline-color: #fff }
+#lamp { display: flex; align-items: center; gap: 7px }
+#lamp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#lamp[aria-pressed=true] { background: var(--light); color: #191918 }
+
+/* Print */
+.job { display: grid; gap: 6px }
+.job h1 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere }
+.job div { display: flex; justify-content: space-between; gap: 12px; color: var(--soft); font-variant-numeric: tabular-nums }
+progress { width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--well); appearance: none }
+progress::-webkit-progress-bar { background: var(--well) }
+progress::-webkit-progress-value { background: var(--ink) }
+progress::-moz-progress-bar { background: var(--ink) }
+
+.choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.choice button { border: 0; border-radius: 0; padding: 0 4px }
+.choice button + button { border-left: 1px solid var(--line) }
+.choice [aria-pressed=true] { background: var(--ink); color: var(--bg) }
+
+/* Settings */
+h2 { margin: 0; font-size: 15px; font-weight: 600 }
+.block { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line) }
+.block:first-child { border: 0; padding-top: 0 }
+.line { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px }
+.line output { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap }
+.temp output { font-size: 20px; text-align: left }
+.hot { color: var(--heat) }
+.target { display: flex; align-items: center; gap: 6px; color: var(--soft) }
+.target i { font-style: normal }
+#settings { container-type: inline-size }
+@container (max-width: 300px) { .target i { display: none } }
+input[type=number] { width: 68px; height: 40px; padding: 0 8px; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; text-align: right }
+input[type=range] { width: 100%; height: 40px; margin: 0; accent-color: var(--ink) }
+select { width: 100%; height: 40px; padding: 0 8px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px }
+summary { cursor: pointer; min-height: 40px; line-height: 40px; font-weight: 600 }
+.pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.note { margin: 0; color: var(--soft) }
+#message { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: 8px; background: var(--well); overflow-wrap: anywhere }
+#login { max-width: 420px; margin: 12vh auto; padding: 16px; display: grid; gap: 12px }
+#login input { height: 44px; padding: 0 12px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h2>Centauri Carbon</h2>
+  <label for="token">Access token (in ~/.config/centauri-carbon-mcp/token on the computer that runs the server)</label>
+  <input id="token" type="password" autocomplete="off" required>
+  <button class="main">Open the panel</button>
+</form>
+
+<main id="panel">
+  <p id="message" role="status" hidden></p>
+  <section>
+    <div class="camera">
+      <img id="picture" alt="Live view inside the printer" hidden>
+      <p id="no-picture">Connecting to the camera…</p>
+      <div class="top">
+        <span class="chip" id="state" role="status">Connecting…</span>
+        <button id="pin" hidden>Pin</button>
+        <button id="lamp" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.200-1 2v.5h-5v-.5c0-.8-.4-1.500-1-2Z"/></svg>
+          <span>Light</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="job" id="job" hidden>
+      <h1 id="file"></h1>
+      <progress id="bar" max="100" aria-label="Progress"></progress>
+      <div><span id="percent"></span><span id="layers"></span><span id="left"></span></div>
+    </div>
+    <div class="row" id="job-buttons" hidden>
+      <button id="pause">Pause</button>
+      <button id="resume" class="main">Resume</button>
+      <button id="stop" class="danger">Stop</button>
+    </div>
+    <div class="choice" id="speed" role="group" aria-label="Print speed" hidden>
+      <button data-mode="silent" data-percent="50">Silent</button>
+      <button data-mode="balanced" data-percent="100">Balanced</button>
+      <button data-mode="sport" data-percent="130">Sport</button>
+      <button data-mode="ludicrous" data-percent="160">Ludicrous</button>
+    </div>
+
+    <div class="block" id="launch" hidden>
+      <h2><label for="files">Print a file stored on the printer</label></h2>
+      <select id="files"></select>
+      <button id="print" class="main">Print</button>
+      <div class="row" id="confirm" hidden>
+        <p class="note" style="flex-basis:100%">Look at the picture: is the plate empty?</p>
+        <button id="go" class="main">Yes, start</button>
+        <button id="cancel">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="settings">
+    <div class="block">
+      <h2>Temperatures</h2>
+      <div class="line temp"><label for="nozzle">Nozzle</label><output id="nozzle-now">–</output>
+        <span class="target"><i>target</i> <input id="nozzle" aria-label="Nozzle target temperature" type="number" min="0" max="300" step="5" inputmode="numeric"> °C</span></div>
+      <div class="line temp"><label for="bed">Bed</label><output id="bed-now">–</output>
+        <span class="target"><i>target</i> <input id="bed" aria-label="Bed target temperature" type="number" min="0" max="110" step="5" inputmode="numeric"> °C</span></div>
+      <div class="line temp"><span>Chamber</span><output id="chamber-now">–</output></div>
+      <button id="cool" hidden>Turn heaters off</button>
+    </div>
+    <div class="block">
+      <h2>Fans</h2>
+      <div class="line"><label for="model">Part</label><input id="model" type="range" step="10"><output id="model-now">–</output></div>
+      <div class="line"><label for="auxiliary">Side</label><input id="auxiliary" type="range" step="10"><output id="auxiliary-now">–</output></div>
+      <div class="line"><label for="chamber">Chamber</label><input id="chamber" type="range" step="10"><output id="chamber-fan-now">–</output></div>
+    </div>
+    <details class="block" id="motion">
+      <summary>Move the axes</summary>
+      <div class="block" style="border:0;padding:0">
+        <p class="note" id="position"></p>
+        <button id="home">Home all axes</button>
+        <p class="note">Takes about 1.5 min. The nozzle heats to 140&nbsp;°C and touches the plate, which must be empty.</p>
+        <div class="choice" id="step" role="group" aria-label="Move distance">
+          <button data-step="1" aria-pressed="false">1 mm</button>
+          <button data-step="10" aria-pressed="true">10 mm</button>
+          <button data-step="100" aria-pressed="false">100 mm</button>
+        </div>
+        <div class="pad" id="pad">
+          <button data-axis="X" data-sign="-1">X −</button><button data-axis="Y" data-sign="-1">Y −</button><button data-axis="Z" data-sign="-1">Z −</button>
+          <button data-axis="X" data-sign="1">X +</button><button data-axis="Y" data-sign="1">Y +</button><button data-axis="Z" data-sign="1">Z +</button>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const embedded = window.parent !== window;
+
+const STATES = {
+  idle: "Idle", homing: "Homing", pausing: "Pausing", paused: "Paused", stopping: "Stopping",
+  stopped: "Print stopped", completed: "Print completed", checking_file: "Checking the file",
+  checking_printer: "Checking", resuming: "Resuming", printing: "Printing", error: "Print error",
+  auto_leveling: "Leveling the bed", preheating: "Preheating", resonance_testing: "Resonance test",
+  starting: "Starting", transferring_file: "Receiving a file", busy: "Busy", self_check: "Self-check",
+  unloading_filament: "Unloading filament", pid_tuning: "Heater tuning",
+};
+
+/* --- Calling tools: through Claude when embedded, straight to the server in a browser --- */
+
+const pending = new Map();
+let nextId = 1;
+
+function request(method, params) {
+  const id = nextId++;
+  window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+const notify = (method, params) => window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+
+async function post(method, params) {
+  const answer = await fetch("/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token()}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
+  });
+  if (answer.status === 401) { askToken(); throw new Error("Token refused"); }
+  const body = await answer.json();
+  if (body.error) throw new Error(body.error.message);
+  return body.result;
+}
+
+async function callTool(name, args = {}) {
+  const result = await (embedded ? request : post)("tools/call", { name, arguments: args });
+  if (result.isError) throw new Error((result.content?.[0]?.text || "Error").replace(/^Error executing tool \w+: /, ""));
+  return result.structuredContent;
+}
+
+/* --- Rendering --- */
+
+let live = null, busy = false, warned = "", actions = 0;
+
+function say(text) { $("message").textContent = text; $("message").hidden = !text; }
+
+/* ElegooSlicer names files "ECC_0.4_<model>_<filament>_0.2_1h42m.gcode": show the model only. */
+function title(path) {
+  const name = path.split("/").pop().replace(/\.gcode$/, "");
+  return (name.match(/^ECC_[\d.]+_(.+)_[^_]+_[\d.]+_(?:\d+[dhms])+$/)?.[1] || name).replaceAll("+", " ");
+}
+
+function minutes(value) {
+  const total = Math.max(0, Math.round(value)), hours = Math.floor(total / 60);
+  return hours ? `${hours} h ${total % 60} min` : `${total} min`;
+}
+
+function setField(input, value) { if (document.activeElement !== input && !input.dataset.sending) input.value = value; }
+
+function render() {
+  const { status, picture, camera_error } = live;
+  const idle = status.idle, printing = status.print_state === "printing", paused = status.print_state === "paused";
+  const activity = idle || status.print_state !== "idle" ? status.print_state : status.machine_state.find(s => s !== "idle");
+
+  if (picture) $("picture").src = `data:image/jpeg;base64,${picture}`;
+  $("picture").hidden = !picture;
+  $("no-picture").hidden = !!picture;
+  if (!picture) $("no-picture").textContent = camera_error ? "Camera unavailable" : "Connecting to the camera…";
+  $("state").textContent = STATES[activity] || activity;
+  $("lamp").setAttribute("aria-pressed", status.light_on);
+
+  const job = !idle && status.print;
+  $("job").hidden = $("job-buttons").hidden = $("speed").hidden = !job;
+  $("launch").hidden = !idle;
+  if (job) {
+    $("file").textContent = title(job.file);
+    $("bar").value = job.progress_percent;
+    $("percent").textContent = `${job.progress_percent}%`;
+    $("layers").textContent = `Layer ${job.layer} of ${job.total_layers}`;
+    const end = new Date(Date.now() + job.remaining_min * 6e4).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    $("left").textContent = `${minutes(job.remaining_min)} left, ends at ${end}`;
+    for (const b of $("speed").children) b.setAttribute("aria-pressed", +b.dataset.percent === job.speed_percent);
+  }
+  $("resume").hidden = !paused;
+  $("pause").hidden = paused;
+
+  const t = status.temperatures_c, f = status.fans_percent;
+  for (const [name, now, target] of [["nozzle", t.nozzle, t.nozzle_target], ["bed", t.bed, t.bed_target]]) {
+    $(`${name}-now`).textContent = `${Math.round(now)} °C`;
+    $(`${name}-now`).className = now >= 50 ? "hot" : "";
+    setField($(name), target);
+  }
+  $("chamber-now").textContent = `${Math.round(t.chamber)} °C`;
+  $("cool").hidden = !(idle && (t.nozzle_target || t.bed_target));
+  for (const [name, out] of [["model", "model-now"], ["auxiliary", "auxiliary-now"], ["chamber", "chamber-fan-now"]]) {
+    setField($(name), f[name]);
+    if (document.activeElement !== $(name)) $(out).textContent = `${f[name]}%`;
+  }
+  const p = status.position_mm, homed = p.x || p.y || p.z;
+  $("position").textContent = homed ? `X ${p.x.toFixed(1)}, Y ${p.y.toFixed(1)}, Z ${p.z.toFixed(1)} mm`
+    : "Unknown position. Home all axes first.";
+
+  for (const b of document.querySelectorAll("#panel button")) b.disabled = busy && b.id !== "stop";
+  $("pause").disabled ||= !printing;
+  $("home").disabled ||= !idle;
+  for (const b of $("pad").children) b.disabled ||= !idle || !homed;
+}
+
+/* --- Actions --- */
+
+async function act(name, args) {
+  busy = true; actions++; say("");
+  if (live) render();
+  try {
+    const result = await callTool(name, args);
+    if (result?.status) { live.status = result.status; }
+    if (result?.confirmed === false) say("The printer received the command, but its status has not changed yet.");
+    return result;
+  } catch (error) {
+    say(`The action failed. ${error.message}`);
+  } finally {
+    busy = false;
+    if (live) render();
+  }
+}
+
+async function sendField(input, name, args) {
+  input.dataset.sending = "1"; input.blur();
+  await act(name, args);
+  delete input.dataset.sending;
+  if (live) render();
+}
+
+$("lamp").onclick = () => act("centauri_set_light", { on: !live.status.light_on });
+$("pause").onclick = () => act("centauri_pause_print");
+$("resume").onclick = () => act("centauri_resume_print");
+$("cool").onclick = () => act("centauri_set_temperature", { nozzle_c: 0, bed_c: 0 });
+$("speed").onclick = e => e.target.dataset.mode && act("centauri_set_print_speed", { mode: e.target.dataset.mode });
+
+let armed;
+$("stop").onclick = () => {
+  const stop = $("stop"), disarm = () => { clearTimeout(armed); armed = null; stop.className = "danger"; stop.textContent = "Stop"; };
+  if (armed) { disarm(); act("centauri_stop_print"); return; }
+  stop.className = "danger armed"; stop.textContent = "Confirm stop";
+  armed = setTimeout(disarm, 4000);
+};
+
+for (const name of ["nozzle", "bed"]) $(name).onchange = e => {
+  const value = Math.round(Math.min(Math.max(+e.target.value || 0, 0), +e.target.max));
+  e.target.value = value;
+  sendField(e.target, "centauri_set_temperature", { [`${name}_c`]: value });
+};
+for (const [name, out] of [["model", "model-now"], ["auxiliary", "auxiliary-now"], ["chamber", "chamber-fan-now"]]) {
+  $(name).oninput = e => { $(out).textContent = `${e.target.value}%`; };
+  $(name).onchange = e => sendField(e.target, "centauri_set_fans", { [name]: +e.target.value });
+}
+
+let step = 10;
+$("step").onclick = e => {
+  if (!e.target.dataset.step) return;
+  step = +e.target.dataset.step;
+  for (const b of $("step").children) b.setAttribute("aria-pressed", b === e.target);
+};
+$("home").onclick = () => act("centauri_home_axes", { axes: "XYZ" });
+$("pad").onclick = e => e.target.dataset.axis &&
+  act("centauri_move_axis", { axis: e.target.dataset.axis, distance_mm: step * e.target.dataset.sign });
+
+let listedAt = 0;
+async function loadFiles() {
+  listedAt = Date.now();
+  try {
+    const { files } = await callTool("centauri_list_files", { limit: 100 });
+    if (!$("confirm").hidden) return; /* Never change the choice being confirmed. */
+    const chosen = $("files").value;
+    $("files").replaceChildren(...files.map(f => new Option(title(f.path), f.path)));
+    if (files.some(f => f.path === chosen)) $("files").value = chosen;
+    $("print").disabled = !files.length;
+  } catch { /* The live loop reports connection problems. */ }
+}
+const confirming = on => { $("confirm").hidden = !on; $("print").hidden = on; };
+$("print").onclick = () => confirming(true);
+$("cancel").onclick = () => confirming(false);
+$("go").onclick = async () => {
+  confirming(false);
+  busy = true; render();
+  try { await callTool("centauri_snapshot"); }
+  catch (error) { busy = false; render(); say(`Print not started. ${error.message}`); return; }
+  await act("centauri_start_print", { path: $("files").value, plate_is_clear: true });
+};
+
+/* --- Live loop: runs only while the panel is visible --- */
+
+let visible = true, running = true, loopStarted = false;
+new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }).observe($("panel"));
+
+async function loop() {
+  if (loopStarted) return;
+  loopStarted = true;
+  while (running) {
+    let pause = 400;
+    if (visible && !document.hidden) {
+      try {
+        const before = actions, fresh = await callTool("centauri_live_view");
+        /* A view requested before an action may show the state it has just changed: keep only its picture. */
+        if (live && (busy || before !== actions)) live.picture = fresh.picture; else live = fresh;
+        if (warned) { warned = ""; say(""); }
+        render();
+        /* The agent may have sent or removed a file. */
+        if (live.status.idle && Date.now() - listedAt > 20000 && document.activeElement !== $("files")) loadFiles();
+      } catch (error) {
+        warned = error.message;
+        $("state").textContent = "Offline";
+        for (const b of document.querySelectorAll("#panel button")) b.disabled = true;
+        say(`Cannot reach the printer, trying again in 3 s. ${error.message}`);
+        pause = 3000;
+      }
+    }
+    await sleep(pause);
+  }
+}
+
+/* --- Start in a browser --- */
+
+function token() { return localStorage.getItem("centauri-token") || ""; }
+function askToken() { running = false; $("panel").hidden = true; $("login").hidden = false; }
+$("login").onsubmit = e => { e.preventDefault(); localStorage.setItem("centauri-token", $("token").value.trim()); location.reload(); };
+
+/* --- Start inside Claude --- */
+
+function applyContext(context = {}) {
+  if (context.theme) document.documentElement.dataset.theme = context.theme;
+  for (const [name, value] of Object.entries(context.styles?.variables || {})) {
+    if (value) document.documentElement.style.setProperty(name, value);
+  }
+  const mode = context.displayMode;
+  if (mode) $("pin").textContent = mode === "inline" ? "Pin" : "Minimize";
+}
+
+window.addEventListener("message", event => {
+  const message = event.data;
+  if (!embedded || event.source !== window.parent || message?.jsonrpc !== "2.0") return;
+  if (!message.method) {
+    const waiting = pending.get(message.id);
+    pending.delete(message.id);
+    if (message.error) waiting?.reject(new Error(message.error.message)); else waiting?.resolve(message.result);
+  } else if (message.method === "ui/notifications/host-context-changed") {
+    applyContext(message.params);
+  } else if (message.method === "ui/resource-teardown") {
+    running = false;
+    window.parent.postMessage({ jsonrpc: "2.0", id: message.id, result: {} }, "*");
+  }
+});
+
+async function startEmbedded() {
+  const { hostContext = {} } = await request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "centauri-panel", version: "0.1.0" },
+    appCapabilities: { availableDisplayModes: ["inline", "pip", "fullscreen"] },
+  });
+  applyContext(hostContext);
+  const other = ["pip", "fullscreen"].find(mode => hostContext.availableDisplayModes?.includes(mode));
+  let mode = hostContext.displayMode || "inline";
+  $("pin").hidden = !other;
+  $("pin").onclick = async () => {
+    ({ mode } = await request("ui/request-display-mode", { mode: mode === "inline" ? other : "inline" }));
+    applyContext({ displayMode: mode });
+  };
+  notify("ui/notifications/initialized", {});
+  new ResizeObserver(() => notify("ui/notifications/size-changed", {
+    width: document.documentElement.scrollWidth, height: Math.ceil($("panel").getBoundingClientRect().height),
+  })).observe($("panel"));
+  loop();
+}
+
+if (embedded) startEmbedded();
+else {
+  if (location.hash.startsWith("#token=")) {
+    localStorage.setItem("centauri-token", decodeURIComponent(location.hash.slice(7)));
+    history.replaceState(null, "", "/");
+  }
+  if (token()) loop(); else askToken();
+}
+}
+</script>
+</body>
+</html>
